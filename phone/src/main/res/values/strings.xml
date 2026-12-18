@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TikRemote</string>
+    <string name="a11y_label">TikRemote điều khiển từ đồng hồ</string>
+    <string name="a11y_desc">Cho phép đồng hồ của bạn thực hiện thao tác chạm và vuốt trên điện thoại này. Ứng dụng không đọc nội dung màn hình và không dùng mạng.</string>
+</resources>
