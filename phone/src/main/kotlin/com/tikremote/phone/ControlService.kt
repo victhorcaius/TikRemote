@@ -58,6 +58,7 @@ class ControlService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var prefs: Prefs
+    private var bt: BtServer? = null
     private lateinit var wm: WindowManager
 
     private var cursorView: CursorView? = null
@@ -98,6 +99,8 @@ class ControlService : AccessibilityService() {
         cx = screenW / 2f
         cy = screenH / 2f
         profile = prefs.bezelCurrent.coerceIn(0, Prefs.PROFILE_COUNT - 1)
+        bt?.stop()
+        bt = BtServer(this, { line -> handle(line) }, { handler.post { stopAll() } }).also { it.start() }
         pushStatus()
     }
 
@@ -116,6 +119,8 @@ class ControlService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onUnbind(intent: Intent?): Boolean {
+        bt?.stop()
+        bt = null
         stopAll()
         removeCursor()
         instance = null
@@ -123,13 +128,15 @@ class ControlService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        bt?.stop()
+        bt = null
         instance = null
         super.onDestroy()
     }
 
     // ------------------------------------------------------------- nhận lệnh
 
-    /** Gọi từ luồng bất kỳ (WearReceiver chạy ngoài luồng chính). */
+    /** Gọi từ luồng bất kỳ (Bluetooth chạy ngoài luồng chính). */
     fun handle(msg: String) {
         handler.post { process(msg) }
     }
@@ -549,7 +556,10 @@ class ControlService : AccessibilityService() {
     }
 
     private fun pushStatus() {
-        val node = WearReceiver.lastNode ?: return
-        WearReceiver.send(this, node, statusString())
+        bt?.send(statusString())
     }
+
+    /** Dòng trạng thái Bluetooth để app điện thoại hiển thị. */
+    fun btDiag(): String = bt?.diag ?: ""
+
 }

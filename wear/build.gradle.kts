@@ -31,6 +31,6 @@ android {
     }
 }
 
+// Không cần thư viện ngoài: kết nối bằng Bluetooth có sẵn của Android.
 dependencies {
-    implementation("com.google.android.gms:play-services-wearable:18.2.0")
 }

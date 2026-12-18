@@ -1,6 +1,9 @@
 package com.tikremote.phone
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -40,6 +43,12 @@ class MainActivity : Activity() {
         }
         setContentView(ScrollView(this).apply { addView(root) })
         build()
+        // Android 12+: cần quyền BLUETOOTH_CONNECT để nhận kết nối từ đồng hồ.
+        if (Build.VERSION.SDK_INT >= 31 &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 1)
+        }
     }
 
     override fun onResume() {
@@ -48,12 +57,14 @@ class MainActivity : Activity() {
     }
 
     private fun updateStatus() {
-        val on = ControlService.instance != null
-        statusView.text = if (on) {
+        val svc = ControlService.instance
+        val a11y = if (svc != null) {
             "Trợ năng: ĐANG BẬT. Đồng hồ có thể điều khiển điện thoại."
         } else {
             "Trợ năng: CHƯA BẬT. Hãy bật dịch vụ \"TikRemote điều khiển từ đồng hồ\" trong Cài đặt > Trợ năng."
         }
+        val bt = if (svc != null) "\nBluetooth: " + svc.btDiag() else ""
+        statusView.text = a11y + bt
     }
 
     private fun build() {

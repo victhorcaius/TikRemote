@@ -19,8 +19,6 @@ jobs:
         with:
           gradle-version: 8.7
 
-      # Hai module build trong CÙNG một lần chạy nên dùng chung một debug keystore
-      # (bắt buộc để đồng hồ và điện thoại nhận ra nhau qua Data Layer).
       - name: Build phone + wear
         run: gradle :phone:assembleDebug :wear:assembleDebug --no-daemon --stacktrace
 

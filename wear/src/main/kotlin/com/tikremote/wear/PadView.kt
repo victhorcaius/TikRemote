@@ -41,6 +41,13 @@ class PadView(context: Context, private val send: (String) -> Unit) : View(conte
             invalidate()
         }
 
+    /** Dòng chẩn đoán nhỏ, chỉ hiện khi chưa có liên lạc */
+    var diag: String = ""
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     private val handler = Handler(Looper.getMainLooper())
     private val density = resources.displayMetrics.density
     private val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
@@ -104,6 +111,12 @@ class PadView(context: Context, private val send: (String) -> Unit) : View(conte
         textPaint.textSize = w * 0.05f
         textPaint.color = if (status?.state == Protocol.ST_READY) Color.rgb(120, 255, 160) else Color.rgb(255, 200, 90)
         canvas.drawText(statusLine(), w / 2, h * 0.15f, textPaint)
+        if (status == null && diag.isNotEmpty()) {
+            textPaint.textSize = w * 0.04f
+            canvas.drawText(diag.take(34), w / 2, h * 0.205f, textPaint)
+            if (diag.length > 34) canvas.drawText(diag.drop(34).take(34), w / 2, h * 0.25f, textPaint)
+            textPaint.textSize = w * 0.05f
+        }
 
         textPaint.color = Color.WHITE
         if (status?.auto == true) {

@@ -1,6 +1,9 @@
 package com.tikremote.wear
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -13,18 +16,24 @@ import com.tikremote.shared.Protocol
  */
 class MainActivity : Activity() {
 
-    private lateinit var link: PhoneLink
+    private lateinit var link: BtLink
     private lateinit var pad: PadView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        link = PhoneLink(this) { status -> pad.status = status }
+        link = BtLink(this, { status -> pad.status = status }, { d -> pad.diag = d })
         pad = PadView(this) { msg -> link.send(msg) }
         pad.isFocusable = true
         pad.isFocusableInTouchMode = true
         setContentView(pad)
         pad.requestFocus()
+        // Android 12+ (Wear OS 4/5): cần quyền BLUETOOTH_CONNECT để nối tới điện thoại.
+        if (Build.VERSION.SDK_INT >= 31 &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 1)
+        }
     }
 
     override fun onResume() {

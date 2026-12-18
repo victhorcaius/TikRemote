@@ -5,7 +5,7 @@ Hai app dùng chung một mã nguồn Gradle:
 - **`wear/`** (chạy trên đồng hồ): màn hình đồng hồ thành touchpad, bezel xoay thành con lăn/công tắc.
 - **`phone/`** (chạy trên điện thoại Android): nhận lệnh, vẽ con trỏ, thực hiện chạm/vuốt thật bằng dịch vụ Trợ năng, và có màn hình cài đặt toàn bộ cách vuốt.
 
-Kết nối: **Wear OS Data Layer (MessageClient)** của Google Play Services, đi qua Bluetooth đã ghép sẵn giữa đồng hồ và điện thoại. Không cần mạng, không cần máy chủ.
+Kết nối: **Bluetooth Classic (RFCOMM) trực tiếp** giữa hai app, qua cặp đôi Bluetooth sẵn có của đồng hồ và điện thoại. Điện thoại là máy chủ (chạy trong dịch vụ Trợ năng), đồng hồ tự nối tới. Không cần mạng, Google Play Services hay app Wear OS.
 
 > **Trạng thái: mã nguồn CHƯA được biên dịch hay chạy thử.** Môi trường tôi làm việc không có Android SDK nên tôi chỉ tự rà soát kỹ từng file. Rất có thể còn lỗi biên dịch nhỏ hoặc cần chỉnh khi chạy thật (xem phần "Giới hạn").
 
@@ -53,8 +53,8 @@ Gradle của Android tải `aapt2` và build-tools bản **x86_64**, không ch�
 1. Tạo repo GitHub (private cũng được), đẩy cả thư mục `tikremote` lên (có sẵn `.github/workflows/build.yml`).
    Trong Termux: `pkg install git`, rồi `git init && git add . && git commit -m init`, thêm remote và `git push`.
 2. Vào tab **Actions** của repo, chờ workflow "Build TikRemote" chạy xong (khoảng 5-10 phút).
-3. Tải artifact **TikRemote-apk**: có `phone-debug.apk` và `wear-debug.apk`. Cả hai được ký bằng cùng một keystore vì build trong cùng một lần chạy.
-4. **Đừng trộn** APK từ hai lần build khác nhau, vì keystore khác thì đồng hồ không tìm thấy điện thoại.
+3. Tải artifact **TikRemote-apk**: có `phone-debug.apk` và `wear-debug.apk`. Hai app không còn cần cùng chữ ký nữa.
+4. Bluetooth kết nối trực tiếp nên không cần Google Play Services.
 5. Cài điện thoại: mở file `phone-debug.apk` trực tiếp. Cài đồng hồ: xem bên dưới.
 
 Nếu workflow báo lỗi biên dịch, gửi tôi nguyên văn phần lỗi (dòng có `e: file:///...`) để tôi sửa.
@@ -80,7 +80,6 @@ adb -s IP:CỔNG install wear-debug.apk
 ### 1. Build
 Cần **Android Studio Koala (2024.1.1) trở lên** (JDK 17 đi kèm). Mở thư mục `tikremote`, đợi Gradle sync.
 
-> Hai module **phải cùng `applicationId` (`com.tikremote`) và cùng chữ ký**. Cứ build cả hai bằng bản debug trên cùng một máy là đủ.
 
 ### 2. Cài lên điện thoại
 Bật Gỡ lỗi USB trên điện thoại, nối cáp, chạy cấu hình **phone** trong Android Studio (hoặc `./gradlew :phone:installDebug`).
@@ -92,7 +91,7 @@ adb connect IP:CỔNG
 ./gradlew :wear:assembleDebug
 adb -s IP:CỔNG install wear/build/outputs/apk/debug/wear-debug.apk
 ```
-App của bạn tự cài nên **không bị công cụ Watch Optimizer động tới**. Chỉ cần đừng tắt Google Play Services (đã được bảo vệ).
+App của bạn tự cài nên **không bị công cụ Watch Optimizer động tới**. Công cụ dọn đồng hồ không động tới Bluetooth.
 
 ### 4. Cho phép Trợ năng trên điện thoại
 Mở app **TikRemote** trên điện thoại → "Mở cài đặt Trợ năng" → bật dịch vụ **TikRemote điều khiển từ đồng hồ**.
@@ -125,7 +124,10 @@ wear/…/MainActivity.kt        đọc bezel (ROTARY_ENCODER) và ghép các ph�
 - **Chưa biên dịch/thử trên thiết bị thật.** Nếu Gradle báo lỗi, gửi nguyên văn lỗi cho tôi để sửa.
 - **Bezel xoay ngược chiều?** Bật "Đảo chiều xoay" trong cài đặt điện thoại. Mã giả định xoay cùng chiều kim đồng hồ cho giá trị âm (theo quy ước Wear OS), chưa kiểm chứng trên Galaxy Watch4 Classic.
 - **Bezel không phản hồi?** Một số firmware chỉ chuyển sự kiện bezel cho view đang focus; app đã xin focus nhưng cần thử thực tế.
-- **Đồng hồ cứ "Đang tìm điện thoại…"**: kiểm tra đồng hồ đang ghép và kết nối Bluetooth với điện thoại, cả hai app cùng chữ ký, và điện thoại có Google Play Services.
+- **Đồng hồ cứ "Đang tìm điện thoại…"**: đọc dòng nhỏ dưới nó.
+  - "Hãy cho phép Bluetooth": cấp quyền Thiết bị ở gần/Bluetooth cho app trên đồng hồ (Cài đặt → Ứng dụng → TikRemote → Quyền).
+  - "Đồng hồ chưa ghép Bluetooth…": ghép lại đồng hồ với điện thoại.
+  - "Không nối được…": mở TikRemote trên điện thoại, cấp quyền Bluetooth, bật dịch vụ Trợ năng (máy chủ Bluetooth chỉ chạy khi Trợ năng đang bật), bật Bluetooth, và tắt tối ưu pin cho TikRemote.
 - **"Chưa bật Trợ năng"**: dịch vụ bị hệ điều hành tắt (một số hãng tự tắt app nền). Bật lại và tắt tối ưu pin cho TikRemote.
 - Điện thoại ở màn hình khóa: cử chỉ không có tác dụng.
 - Con trỏ chỉ là hình vẽ phủ lên; TikTok thấy một cú chạm bình thường tại vị trí đó.

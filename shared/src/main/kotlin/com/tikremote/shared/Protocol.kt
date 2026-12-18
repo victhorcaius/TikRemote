@@ -1,13 +1,14 @@
 package com.tikremote.shared
 
 /**
- * Giao thức văn bản rất gọn giữa đồng hồ và điện thoại, gửi qua Wear OS Data Layer (MessageClient).
+ * Giao thức văn bản rất gọn giữa đồng hồ và điện thoại, gửi qua Bluetooth Classic (RFCOMM)
+ * trực tiếp giữa hai máy đã ghép. Mỗi dòng (kết thúc bằng '\n') là một lệnh hoặc một trạng thái.
  * File này được dùng chung cho cả hai module (xem sourceSets trong build.gradle.kts).
  */
 object Protocol {
-    const val PATH_CMD = "/tikremote/cmd"
-    const val PATH_STATUS = "/tikremote/status"
-    const val CAPABILITY_PHONE = "tikremote_phone"
+    /** UUID dịch vụ RFCOMM: điện thoại lắng nghe, đồng hồ kết nối tới. */
+    const val BT_UUID = "7b6b1e0e-4f3c-4c58-9a0e-7a7d6f8f2b11"
+    const val BT_NAME = "TikRemote"
 
     // Đồng hồ -> điện thoại
     const val HELLO = "H"                  // nhịp tim: hỏi trạng thái
