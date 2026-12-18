@@ -2,9 +2,14 @@ package com.tikremote.wear
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Surface
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.WindowManager
@@ -18,6 +23,23 @@ class MainActivity : Activity() {
 
     private lateinit var link: BtLink
     private lateinit var pad: PadView
+
+    /**
+     * Hệ thống đồng hồ bỏ qua yêu cầu khoá hướng của app và vẫn xoay màn hình theo cảm biến.
+     * Nên khi màn hình bị xoay, ta xoay ngược nội dung lại để touchpad luôn đúng chiều với thân đồng hồ.
+     */
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) {}
+        override fun onDisplayRemoved(displayId: Int) {}
+        override fun onDisplayChanged(displayId: Int) {
+            applyCounterRotation()
+        }
+    }
+
+    private fun applyCounterRotation() {
+        val r = display?.rotation ?: Surface.ROTATION_0
+        pad.rotation = -90f * r
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,9 +61,14 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         link.start()
+        applyCounterRotation()
+        (getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
+            .registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
     }
 
     override fun onPause() {
+        (getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
+            .unregisterDisplayListener(displayListener)
         link.send(Protocol.STOP_ALL)
         link.stop()
         super.onPause()
