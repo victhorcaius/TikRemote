@@ -84,8 +84,9 @@ class PadView(context: Context, private val send: (String) -> Unit) : View(conte
 
     private val longRunnable = Runnable {
         if (!moved && !twoFinger && mode == Mode.MOUSE) {
+            // Giữ yên đủ lâu: bắt đầu "nhấn giữ". Trượt tiếp thì thành kéo thả, nhấc ngón thì thả.
             longFired = true
-            send(Protocol.LONG_PRESS)
+            send(Protocol.DRAG_START)
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         }
     }
@@ -221,7 +222,13 @@ class PadView(context: Context, private val send: (String) -> Unit) : View(conte
                     return true
                 }
                 flushMove()
-                if (e.actionMasked == MotionEvent.ACTION_UP) finishTouch(e)
+                if (longFired) {
+                    // Kể cả khi hệ thống huỷ cảm ứng, vẫn phải thả nét giữ trên điện thoại.
+                    send(Protocol.DRAG_END)
+                    longFired = false
+                } else if (e.actionMasked == MotionEvent.ACTION_UP) {
+                    finishTouch(e)
+                }
                 twoFinger = false
             }
         }

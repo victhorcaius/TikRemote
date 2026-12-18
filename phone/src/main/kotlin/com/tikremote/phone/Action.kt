@@ -5,7 +5,7 @@ enum class Action(val label: String) {
     NONE("Không làm gì"),
     TAP_CURSOR("Chạm tại con trỏ (chuột trái)"),
     DOUBLE_TAP_CURSOR("Chạm đôi tại con trỏ"),
-    LONG_PRESS_CURSOR("Nhấn giữ tại con trỏ"),
+    LONG_PRESS_CURSOR("Nhấn giữ / kéo thả tại con trỏ"),
     TAP_CENTER("Chạm giữa màn hình (tạm dừng/phát)"),
     LIKE("Thả tim (chạm đôi giữa màn hình)"),
     NEXT_VIDEO("Video tiếp theo (vuốt lên)"),

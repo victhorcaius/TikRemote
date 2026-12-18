@@ -19,6 +19,9 @@ object Protocol {
     const val TAP = "T"                    // chạm (chế độ vuốt)
     const val CYCLE_PROFILE = "P"          // chuyển hồ sơ bezel
     const val STOP_ALL = "X"               // dừng macro / tự cuộn / hàng đợi
+    const val DRAG = "G"                   // giữ rồi kéo: "G 1" bắt đầu giữ, "G 0" thả
+    const val DRAG_START = "G 1"
+    const val DRAG_END = "G 0"
 
     fun move(dx: Int, dy: Int): String = "M $dx $dy"
     fun swipe(dir: Char): String = "S $dir"          // U D L R

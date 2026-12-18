@@ -16,7 +16,8 @@ Kết nối: **Bluetooth Classic (RFCOMM) trực tiếp** giữa hai app, qua c�
 | Trượt 1 ngón | Di chuyển con trỏ trên điện thoại | Vuốt 4 hướng (gán được) |
 | Chạm 1 ngón | **Chuột trái** (chạm tại con trỏ) | Chạm giữa màn hình (tạm dừng/phát) |
 | Chạm 2 ngón cùng lúc | **Chuột phải** (mặc định: Quay lại) | — |
-| Giữ 1 ngón | Nhấn giữ tại con trỏ | — |
+| Giữ 1 ngón (~0,5 giây), nhấc ra | Nhấn giữ tại con trỏ | — |
+| Giữ 1 ngón rồi **trượt** | **Kéo thả**: giữ và kéo con trỏ, nhấc ngón là thả | — |
 | Chạm đôi | — | Thả tim |
 | Bezel xoay | Theo **hồ sơ bezel** đang chọn | Theo hồ sơ bezel |
 
@@ -99,6 +100,9 @@ Android 13 trở lên: nếu công tắc bị mờ, vào Thông tin ứng dụng
 
 ### 5. Dùng
 Mở TikTok trên điện thoại, mở TikRemote trên đồng hồ. Dòng trạng thái trên đồng hồ báo **Sẵn sàng** là xong.
+
+## Thoát app trên đồng hồ
+Thao tác vuốt từ mép trái sang phải để thoát đã bị tắt (dễ chạm nhầm khi dùng làm touchpad). Muốn thoát, bấm **phím Back** (phím dưới bên phải của Galaxy Watch4 Classic) hoặc phím Home.
 
 ## Quyền riêng tư và an toàn
 - Dịch vụ Trợ năng **chỉ gửi cử chỉ** (`canPerformGestures`), khai báo `canRetrieveWindowContent=false` nên **không đọc nội dung màn hình**. Nó chỉ nhìn tên app ở phía trước để biết có phải TikTok không.

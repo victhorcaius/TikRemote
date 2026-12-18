@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -35,6 +36,12 @@ class ControlService : AccessibilityService() {
     companion object {
         @Volatile
         var instance: ControlService? = null
+
+        /** Giữ yên bấy nhiêu ms trước khi bắt đầu kéo, để ứng dụng kịp nhận ra "nhấn giữ". */
+        private const val DRAG_HOLD_MS = 350L
+        private const val DRAG_SEG_MS = 40L
+        private const val DRAG_KEEPALIVE_MS = 300L
+        private const val DRAG_MAX_MS = 40_000L
     }
 
     private class Job(val build: () -> GestureDescription?, val done: (() -> Unit)?)
@@ -78,7 +85,24 @@ class ControlService : AccessibilityService() {
     private var pendingScroll = 0
     private var macroToken = 0
 
-    private val hideCursorRunnable = Runnable { removeCursor() }
+    // ---- giữ rồi kéo (một nét chạm liên tục, nối nhiều đoạn)
+    private var dragging = false
+    private var dragEnding = false
+    private var dragStroke: GestureDescription.StrokeDescription? = null
+    private var dragLastX = 0f
+    private var dragLastY = 0f
+    private var dragStartAt = 0L
+    private var dragLastAt = 0L
+
+    private val hideCursorRunnable = Runnable { if (!dragging) removeCursor() }
+    private val dragTick = object : Runnable {
+        override fun run() {
+            if (!dragging) return
+            if (SystemClock.uptimeMillis() - dragStartAt > DRAG_MAX_MS) dragEnding = true
+            dragPump()
+            if (dragging) handler.postDelayed(this, 150)
+        }
+    }
     private val flushScrollRunnable = Runnable { flushScroll() }
     private val autoRunnable = object : Runnable {
         override fun run() {
@@ -157,9 +181,14 @@ class ControlService : AccessibilityService() {
                 pushStatus()
                 return
             }
+            Protocol.DRAG -> if (t.getOrNull(1) == "0") {
+                endDrag()
+                return
+            }
         }
         if (!allowed()) return
         when (t[0]) {
+            Protocol.DRAG -> if (t.getOrNull(1) == "1") startDragOrAction()
             "M" -> if (t.size >= 3) onMove(t[1].toIntOrNull() ?: 0, t[2].toIntOrNull() ?: 0)
             "C" -> when (t.getOrNull(1)) {
                 "L" -> perform(prefs.action("lclick"))
@@ -218,6 +247,7 @@ class ControlService : AccessibilityService() {
         cx = (cx + dx * gain).coerceIn(0f, (screenW - 1).toFloat())
         cy = (cy + dy * gain).coerceIn(0f, (screenH - 1).toFloat())
         showCursor()
+        if (dragging) dragPump()
     }
 
     private fun showCursor() {
@@ -315,7 +345,7 @@ class ControlService : AccessibilityService() {
     }
 
     private fun pump() {
-        if (busy) return
+        if (busy || dragging) return
         val job = queue.removeFirstOrNull() ?: return
         val gesture = try {
             job.build()
@@ -345,6 +375,119 @@ class ControlService : AccessibilityService() {
             busy = false
             job.done?.invoke()
             pump()
+        }
+    }
+
+    // ---------------------------------------------------------------- giữ rồi kéo
+
+    /**
+     * Đồng hồ giữ ngón: nếu cử chỉ "giữ" là nhấn giữ tại con trỏ thì bắt đầu một nét chạm
+     * kéo dài (theo con trỏ cho tới khi thả), còn không thì chạy chức năng đã gán.
+     */
+    private fun startDragOrAction() {
+        val a = prefs.action("long")
+        if (a != Action.LONG_PRESS_CURSOR) {
+            perform(a)
+            return
+        }
+        updateScreenSize()
+        showCursor()
+        if (Build.VERSION.SDK_INT < 26) {
+            // Máy cũ không nối được nét chạm: chỉ nhấn giữ.
+            flashCursor()
+            val x = cx
+            val y = cy
+            enqueue { tapGesture(x, y, 650) }
+            return
+        }
+        if (dragging) return
+        dragging = true
+        dragEnding = false
+        dragStroke = null
+        dragStartAt = SystemClock.uptimeMillis()
+        dragLastAt = 0L
+        cursorView?.let {
+            it.pressedLook = true
+            it.invalidate()
+        }
+        handler.removeCallbacks(dragTick)
+        handler.postDelayed(dragTick, 150)
+        dragPump()
+    }
+
+    /** Đồng hồ thả ngón (hoặc dừng tất cả): thả nét chạm ở vị trí con trỏ. */
+    private fun endDrag() {
+        if (!dragging) return
+        dragEnding = true
+        dragPump()
+    }
+
+    private fun finishDrag() {
+        dragging = false
+        dragEnding = false
+        dragStroke = null
+        handler.removeCallbacks(dragTick)
+        cursorView?.let {
+            it.pressedLook = false
+            it.invalidate()
+        }
+        pump()
+    }
+
+    /** Gửi đoạn tiếp theo của nét kéo khi không có cử chỉ nào đang chạy. */
+    private fun dragPump() {
+        if (!dragging || busy) return
+        if (Build.VERSION.SDK_INT < 26) {
+            finishDrag()
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        val tx = clampX(cx)
+        val ty = clampY(cy)
+        val last = dragStroke
+        val ending = dragEnding
+        val stroke: GestureDescription.StrokeDescription
+        if (last == null) {
+            stroke = GestureDescription.StrokeDescription(pointPath(tx, ty), 0, DRAG_SEG_MS, !ending)
+        } else {
+            val movedEnough = hypot(tx - dragLastX, ty - dragLastY) > 1f
+            if (!ending) {
+                // Giữ yên một lúc đầu cho ứng dụng nhận ra nhấn giữ, rồi mới cho kéo.
+                if (now - dragStartAt < DRAG_HOLD_MS) return
+                // Không có gì mới: chỉ nối lại định kỳ để nét chạm không bị bỏ rơi.
+                if (!movedEnough && now - dragLastAt < DRAG_KEEPALIVE_MS) return
+            }
+            val path = if (movedEnough) {
+                linePath(dragLastX, dragLastY, tx, ty)
+            } else {
+                pointPath(dragLastX, dragLastY)
+            }
+            stroke = last.continueStroke(path, 0, DRAG_SEG_MS, !ending)
+        }
+        busy = true
+        val accepted = dispatchGesture(
+            GestureDescription.Builder().addStroke(stroke).build(),
+            object : AccessibilityService.GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) {
+                    busy = false
+                    dragStroke = stroke
+                    dragLastX = tx
+                    dragLastY = ty
+                    dragLastAt = SystemClock.uptimeMillis()
+                    if (ending) finishDrag() else dragPump()
+                    pump()
+                }
+
+                override fun onCancelled(gestureDescription: GestureDescription?) {
+                    busy = false
+                    finishDrag()
+                }
+            },
+            handler
+        )
+        if (!accepted) {
+            busy = false
+            finishDrag()
         }
     }
 
@@ -548,6 +691,7 @@ class ControlService : AccessibilityService() {
         handler.removeCallbacks(flushScrollRunnable)
         handler.removeCallbacks(autoRunnable)
         autoRunning = false
+        endDrag()
     }
 
     private fun statusString(): String {
