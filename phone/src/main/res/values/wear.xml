@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Để đồng hồ tìm được điện thoại qua CapabilityClient -->
-    <string-array name="android_wear_capabilities">
-        <item>tikremote_phone</item>
-    </string-array>
-</resources>
