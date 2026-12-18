@@ -38,6 +38,11 @@ class ControlService : AccessibilityService() {
         var instance: ControlService? = null
 
         /** Giữ yên bấy nhiêu ms trước khi bắt đầu kéo, để ứng dụng kịp nhận ra "nhấn giữ". */
+        private val BUILTIN_TARGETS = listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.")
+
+        /** Sau khi vào TikTok, bỏ qua các cửa sổ khác xuất hiện trong khoảng này (ms). */
+        private const val SETTLE_MS = 2500L
+
         private const val DRAG_HOLD_MS = 350L
         private const val DRAG_SEG_MS = 40L
         private const val DRAG_KEEPALIVE_MS = 300L
@@ -76,6 +81,7 @@ class ControlService : AccessibilityService() {
     private var screenH = 1920
 
     private var foregroundPkg = ""
+    private var foregroundSince = 0L
     private val queue = ArrayDeque<Job>()
     private var busy = false
 
@@ -133,9 +139,22 @@ class ControlService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
         // Bỏ qua cửa sổ của chính app này, thanh hệ thống, bàn phím và các cửa sổ nổi/dịch vụ
         // của hệ thống (không phải ứng dụng người dùng mở), kẻo chúng "cướp" vị trí phía trước.
-        if (pkg == packageName || pkg == "com.android.systemui" || isIme(pkg) || !isRealApp(pkg)) return
+        val now = SystemClock.uptimeMillis()
+        val ignore = when {
+            pkg == packageName -> "chính app"
+            pkg == "com.android.systemui" -> "systemui"
+            isIme(pkg) -> "bàn phím"
+            !isRealApp(pkg) -> "không phải app"
+            // Vừa vào TikTok: cửa sổ chuyển cảnh của trình khởi chạy tới muộn không phải là rời app.
+            pkg != foregroundPkg && matchesTarget(foregroundPkg) && !matchesTarget(pkg) &&
+                now - foregroundSince < SETTLE_MS -> "chuyển cảnh"
+            else -> ""
+        }
+        note(pkg, ignore)
+        if (ignore.isNotEmpty()) return
         if (pkg != foregroundPkg) {
             foregroundPkg = pkg
+            foregroundSince = now
             if (!allowed()) removeCursor()
             pushStatus()
         }
@@ -211,11 +230,36 @@ class ControlService : AccessibilityService() {
     private fun allowed(): Boolean {
         if (!prefs.onlyTarget) return true
         if (foregroundPkg.isEmpty()) return true // chưa biết app nào: cho phép cho tới khi có sự kiện đầu tiên
-        return targets().contains(foregroundPkg)
+        return matchesTarget(foregroundPkg)
+    }
+
+    /**
+     * So khớp theo tiền tố, nên các bản TikTok khác nhau (thường, Lite, khu vực châu Á...) đều được nhận.
+     * Danh sách có sẵn luôn được tính thêm vào danh sách bạn tự nhập.
+     */
+    private fun matchesTarget(pkg: String): Boolean {
+        if (pkg.isEmpty()) return false
+        return (BUILTIN_TARGETS + targets()).any { pkg == it || pkg.startsWith(it) }
     }
 
     private fun targets(): List<String> =
         prefs.targetApps.split(',', ' ', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+
+    // ---- nhật ký các cửa sổ vừa thấy (để kiểm tra khi nhận diện TikTok sai)
+    private val seen = ArrayDeque<String>()
+    private var lastNoted = ""
+    private val timeFmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+
+    private fun note(pkg: String, ignoreReason: String) {
+        if (pkg == lastNoted) return
+        lastNoted = pkg
+        val tail = if (ignoreReason.isEmpty()) "" else " [bỏ qua: $ignoreReason]"
+        seen.addLast(timeFmt.format(java.util.Date()) + " " + pkg + tail)
+        while (seen.size > 8) seen.removeFirst()
+    }
+
+    /** Các cửa sổ đã thấy, mới nhất ở trên cùng. */
+    fun seenLog(): String = seen.reversed().joinToString("\n")
 
     private val realAppCache = HashMap<String, Boolean>()
 
@@ -236,7 +280,10 @@ class ControlService : AccessibilityService() {
     }
 
     /** Gói ứng dụng đang được coi là ở phía trước (để hiện trong app cho dễ kiểm tra). */
-    fun foregroundDiag(): String = foregroundPkg
+    fun foregroundDiag(): String =
+        (if (foregroundPkg.isEmpty()) "(chưa có)" else foregroundPkg) +
+            "\nGiới hạn TikTok: " + (if (prefs.onlyTarget) "BẬT" else "TẮT") +
+            ", hiện tại " + (if (allowed()) "được phép" else "bị chặn")
 
     private fun isIme(pkg: String): Boolean = try {
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)

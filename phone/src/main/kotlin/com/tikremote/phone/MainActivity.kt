@@ -65,7 +65,8 @@ class MainActivity : Activity() {
         }
         val bt = if (svc != null) "\nBluetooth: " + svc.btDiag() else ""
         val fg = if (svc != null) "\nỨng dụng phía trước gần nhất: " + svc.foregroundDiag().ifEmpty { "(chưa có)" } else ""
-        statusView.text = a11y + bt + fg
+        val log = if (svc != null && svc.seenLog().isNotEmpty()) "\nCửa sổ vừa thấy (mới nhất ở trên):\n" + svc.seenLog() else ""
+        statusView.text = a11y + bt + fg + log
     }
 
     private fun build() {
