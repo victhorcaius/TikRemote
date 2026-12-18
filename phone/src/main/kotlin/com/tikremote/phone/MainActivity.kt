@@ -64,7 +64,8 @@ class MainActivity : Activity() {
             "Trợ năng: CHƯA BẬT. Hãy bật dịch vụ \"TikRemote điều khiển từ đồng hồ\" trong Cài đặt > Trợ năng."
         }
         val bt = if (svc != null) "\nBluetooth: " + svc.btDiag() else ""
-        statusView.text = a11y + bt
+        val fg = if (svc != null) "\nỨng dụng phía trước gần nhất: " + svc.foregroundDiag().ifEmpty { "(chưa có)" } else ""
+        statusView.text = a11y + bt + fg
     }
 
     private fun build() {

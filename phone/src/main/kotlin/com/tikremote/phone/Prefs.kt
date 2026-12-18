@@ -35,7 +35,7 @@ class Prefs(context: Context) {
     var cursorHideSec by IntP("cursor_hide", 4)
 
     // Giới hạn app
-    var onlyTarget by BoolP("only_target", true)
+    var onlyTarget by BoolP("only_target", false)
     var targetApps by StrP("targets", "com.zhiliaoapp.musically,com.ss.android.ugc.trill")
 
     // Vuốt / lăn

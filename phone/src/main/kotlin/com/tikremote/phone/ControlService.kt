@@ -131,8 +131,9 @@ class ControlService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
-        // Bỏ qua cửa sổ của chính app này, thanh hệ thống và bàn phím.
-        if (pkg == packageName || pkg == "com.android.systemui" || isIme(pkg)) return
+        // Bỏ qua cửa sổ của chính app này, thanh hệ thống, bàn phím và các cửa sổ nổi/dịch vụ
+        // của hệ thống (không phải ứng dụng người dùng mở), kẻo chúng "cướp" vị trí phía trước.
+        if (pkg == packageName || pkg == "com.android.systemui" || isIme(pkg) || !isRealApp(pkg)) return
         if (pkg != foregroundPkg) {
             foregroundPkg = pkg
             if (!allowed()) removeCursor()
@@ -215,6 +216,27 @@ class ControlService : AccessibilityService() {
 
     private fun targets(): List<String> =
         prefs.targetApps.split(',', ' ', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+
+    private val realAppCache = HashMap<String, Boolean>()
+
+    /** Ứng dụng có biểu tượng trên màn hình chính, hoặc chính là màn hình chính. */
+    private fun isRealApp(pkg: String): Boolean = realAppCache.getOrPut(pkg) {
+        try {
+            if (packageManager.getLaunchIntentForPackage(pkg) != null) {
+                true
+            } else {
+                val home = packageManager.resolveActivity(
+                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0
+                )
+                home?.activityInfo?.packageName == pkg
+            }
+        } catch (e: Exception) {
+            true
+        }
+    }
+
+    /** Gói ứng dụng đang được coi là ở phía trước (để hiện trong app cho dễ kiểm tra). */
+    fun foregroundDiag(): String = foregroundPkg
 
     private fun isIme(pkg: String): Boolean = try {
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)

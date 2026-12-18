@@ -107,7 +107,7 @@ Thao tác vuốt từ mép trái sang phải để thoát đã bị tắt (dễ 
 ## Quyền riêng tư và an toàn
 - Dịch vụ Trợ năng **chỉ gửi cử chỉ** (`canPerformGestures`), khai báo `canRetrieveWindowContent=false` nên **không đọc nội dung màn hình**. Nó chỉ nhìn tên app ở phía trước để biết có phải TikTok không.
 - Không xin quyền mạng, không có Internet.
-- Mặc định **chỉ hoạt động khi TikTok đang mở** (gói `com.zhiliaoapp.musically` và `com.ss.android.ugc.trill`, tức TikTok Việt Nam/châu Á). Sửa danh sách trong cài đặt.
+- Có tuỳ chọn **chỉ hoạt động khi TikTok đang mở** (mặc định TẮT: dùng được ở mọi app). Bật trong cài đặt điện thoại nếu muốn giới hạn; gói áp dụng: `com.zhiliaoapp.musically` và `com.ss.android.ugc.trill`.
 - Rời app đồng hồ (về mặt đồng hồ) thì gửi lệnh dừng macro/tự cuộn.
 - Tự cuộn và macro là tự động hóa; nếu dùng quá nhiều TikTok có thể coi là hành vi bất thường. Tự cân nhắc khi dùng.
 
